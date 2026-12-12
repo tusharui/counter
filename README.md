@@ -20,6 +20,59 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Go API routes (experimental) + Vercel deploy
+
+Every API route in this app is written in Go — there is no `route.ts`.
+With `experimental.goRoutes: true` in `next.config.ts`, Turbopack compiles
+each `route.go` into one native Go executable at build time:
+
+| URL              | File                            | What it shows                      |
+| ---------------- | ------------------------------- | ---------------------------------- |
+| `/api/hello`     | `app/api/hello/route.go`        | `GET`, query params, `runtime.Version()` + pid proof |
+| `/api/echo`      | `app/api/echo/route.go`         | `POST` JSON body (1 MiB cap)       |
+| `/api/items/:id` | `app/api/items/[id]/route.go`   | Dynamic segment via `r.PathValue`  |
+
+The homepage (`app/go-demo.tsx`) calls all three live, so on the deployed
+site you can press **Ping Go** and see `go1.x` come back. Only the React UI
+is TypeScript (`.tsx` pages/layout) — Next.js does not support `page.go`,
+and React rendering always runs on Node.js. All backend/API code is `.go`.
+
+### Run it locally (production mode)
+
+Go 1.24+ must be on `PATH` for `next dev` / `next build` only — the compiled
+routes need no Go toolchain at runtime.
+
+```bash
+npm run build
+npm start          # http://localhost:3000
+curl "http://localhost:3000/api/hello?name=you"
+curl -X POST http://localhost:3000/api/echo -H 'content-type: application/json' -d '{"hello":"go"}'
+curl http://localhost:3000/api/items/42
+```
+
+### Deploy on Vercel
+
+No `vercel.json`, `go.mod`, or environment variables are needed — Vercel
+auto-detects Next.js, and `next build` (Turbopack by default in Next 16.5,
+which Go routes require) is the build command.
+
+1. Push this repo to GitHub.
+2. Vercel → **Add New Project** → import the repo → framework preset
+   **Next.js** (auto-detected) → **Deploy**.
+3. Open the deployment URL → homepage **Ping Go** card should show
+   `runtime: "go1.x"`; also try `/api/hello` directly.
+
+Caveats, honestly: `route.go` is experimental and “not recommended for
+production” per the Next.js docs. Vercel's adapter builder provisions Go
+and passed the Next.js team's hosted `route.go` tests on adapter previews
+(next.js [#102602](https://github.com/vercel/next.js/pull/102602), on
+16.5.0-canary.75), but the non-adapter builder does not provision Go yet
+and the native-runtime Adapter API is not finalized until the feature is
+stable. If your Vercel build log says Go is missing, that is this known
+limitation — the same code self-hosts today with `npm run build && npm start`.
+Known gap on Vercel adapter previews: rewrites *to* dynamic Go routes 404
+(this app has no rewrites).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
