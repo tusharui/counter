@@ -52,9 +52,13 @@ curl http://localhost:3000/api/items/42
 
 ### Deploy on Vercel
 
-No `vercel.json`, `go.mod`, or environment variables are needed — Vercel
-auto-detects Next.js, and `next build` (Turbopack by default in Next 16.5,
-which Go routes require) is the build command.
+No `vercel.json` or environment variables are needed — Vercel auto-detects
+Next.js, and `next build` (Turbopack by default in Next 16.5, which Go routes
+require) is the build command. One file *is* required: the committed root
+`go.mod`. Vercel's build fails without it (`Go entrypoint … requires a
+go.mod within the Next.js project`), even though local `next build` works
+without one. It declares `go 1.24` (Next's minimum); all routes use only the
+standard library, so there is no `go.sum`.
 
 1. Push this repo to GitHub.
 2. Vercel → **Add New Project** → import the repo → framework preset
@@ -68,8 +72,10 @@ and passed the Next.js team's hosted `route.go` tests on adapter previews
 (next.js [#102602](https://github.com/vercel/next.js/pull/102602), on
 16.5.0-canary.75), but the non-adapter builder does not provision Go yet
 and the native-runtime Adapter API is not finalized until the feature is
-stable. If your Vercel build log says Go is missing, that is this known
-limitation — the same code self-hosts today with `npm run build && npm start`.
+stable. The first Vercel build of this app got as far as the Go entrypoint
+check and failed only on the missing `go.mod` (now committed). If a future
+log says Go itself is missing, that is the non-adapter builder limitation —
+the same code self-hosts today with `npm run build && npm start`.
 Known gap on Vercel adapter previews: rewrites *to* dynamic Go routes 404
 (this app has no rewrites).
 
